@@ -2,9 +2,9 @@
 
 package com.jillesvangurp.kotlin4example
 
+import io.github.oshai.kotlinlogging.KLogger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.runBlocking
-import mu.KLogger
-import mu.KotlinLogging
 import java.io.File
 import kotlin.reflect.KClass
 
@@ -19,6 +19,9 @@ fun mdPageLink(page: Page) = mdLink(page.title, page.fileName)
 fun md(sourceRepository: SourceRepository, block: Kotlin4Example.() -> Unit) =
     lazyOf(Kotlin4Example.markdown(sourceRepository, block))
 
+fun md(sourceRepository: SourceRepository, options: MarkdownOptions, block: Kotlin4Example.() -> Unit) =
+    lazyOf(Kotlin4Example.markdown(sourceRepository, options, block))
+
 @DslMarker
 annotation class Kotlin4ExampleDSL
 
@@ -31,8 +34,14 @@ annotation class Kotlin4ExampleDSL
 @Suppress("MemberVisibilityCanBePrivate")
 @Kotlin4ExampleDSL
 class Kotlin4Example(
-    private val sourceRepository: SourceRepository
+    private val sourceRepository: SourceRepository,
 ) {
+    private var options = MarkdownOptions()
+
+    private constructor(sourceRepository: SourceRepository, options: MarkdownOptions) : this(sourceRepository) {
+        this.options = options
+    }
+
     private val buf = StringBuilder()
 
     private val patternForBlock = "(suspendingBlock|block|example|suspendingExample).*?\\{+".toRegex(RegexOption.MULTILINE)
@@ -92,7 +101,7 @@ class Kotlin4Example(
         reIndentSize: Int = 2
     ) {
         // reindenting is useful when including source snippets that are indented with 4 or 8 spaces
-        var c = if(reIndent) code.reIndent(reIndentSize) else code
+        var c = if (reIndent && !options.safeSnippets) code.reIndent(reIndentSize) else code
         if (wrap) {
             var l = 1
             c = c.lines().flatMap { line ->
@@ -121,7 +130,16 @@ class Kotlin4Example(
             }
         }
 
-        buf.appendLine("```$type\n$c\n```\n")
+        val fence = if (options.safeSnippets) markdownFence(c, type) else "```"
+        val opening = if (fence.startsWith('~')) "$fence $type" else "$fence$type"
+        buf.appendLine("$opening\n$c\n$fence\n")
+    }
+
+    private fun markdownFence(code: String, type: String): String {
+        require('\n' !in type && '\r' !in type) { "A code block's type must fit on one line" }
+        val marker = if ('`' in type) '~' else '`'
+        val longest = "$marker+".toRegex().findAll(code).maxOfOrNull { it.value.length } ?: 0
+        return marker.toString().repeat(maxOf(3, longest + 1))
     }
 
     /**
@@ -219,7 +237,7 @@ class Kotlin4Example(
     }
 
     /**
-     * Creates a code block for a [sourceFile] in your [SourceRepository]
+     * Creates a code block for [sourceFileName] in your [SourceRepository].
      *
      * [snippetId] should be included in the source code in comments at the beginning and end of your example.
      *
@@ -258,8 +276,9 @@ class Kotlin4Example(
         if (snippetLines.size == 0) {
             throw IllegalArgumentException("Snippet $snippetId not found in $sourceFileName")
         }
+        val snippet = snippetLines.joinToString("\n")
         mdCodeBlock(
-            snippetLines.joinToString("\n").trimIndent(),
+            if (options.safeSnippets) snippet else snippet.trimIndent(),
             type = type,
             allowLongLines = allowLongLines,
             wrap = wrap,
@@ -294,6 +313,7 @@ class Kotlin4Example(
      * The [block] takes a [BlockOutputCapture] as the parameter. You can use this to make
      * calls to print and println. The output is returned as part of [ExampleOutput] along
      * with the return value of your block.
+     * Enable [MarkdownOptions.strictExamples] to throw an exception that identifies the call site.
      *
      * Use [runExample] to turn off execution of the block. This is useful if you want to show
      * code with undesirable side effects or that is slow to run. Defaults to true so it will
@@ -315,6 +335,7 @@ class Kotlin4Example(
         reIndentSize: Int = 2,
         block: suspend BlockOutputCapture.() -> T
     ): ExampleOutput<T> {
+        val caller = getCallerStackTraceElement()
         val state = BlockOutputCapture()
         val returnVal = try {
             if (runExample) {
@@ -324,11 +345,17 @@ class Kotlin4Example(
             } else {
                 Result.success(null)
             }
-        } catch (e: Exception) {
-            Result.failure(e)
+        } catch (failure: Throwable) {
+            if (options.strictExamples && (failure is Exception || failure is AssertionError)) {
+                val location = "${sourceFileOfCaller(caller)}:${caller.lineNumber}"
+                val detail = failure.message?.let { ": $it" }.orEmpty()
+                throw IllegalStateException("Example failed at $location$detail", failure)
+            }
+            if (failure !is Exception) throw failure
+            Result.failure(failure)
         }
-        val callerSourceBlock =
-            getCallerSourceBlock() ?: throw IllegalStateException("source block could not be extracted")
+        val callerSourceBlock = getCallerSourceBlock(caller, "example", "suspendingExample")
+            ?: throw IllegalStateException("source block could not be extracted")
         mdCodeBlock(
             code = callerSourceBlock,
             allowLongLines = allowLongLines,
@@ -339,7 +366,11 @@ class Kotlin4Example(
             reIndentSize = reIndentSize,
         )
 
-        return ExampleOutput(returnVal, state.output().trimIndent())
+        val output = state.output()
+        return ExampleOutput(
+            returnVal,
+            if (options.safeSnippets) output.removeSuffix(System.lineSeparator()) else output.trimIndent(),
+        )
     }
 
     /**
@@ -430,8 +461,8 @@ class Kotlin4Example(
         blockCapture: BlockOutputCapture,
         block: BlockOutputCapture.() -> T
     ) {
-        val callerSourceBlock =
-            getCallerSourceBlock() ?: throw IllegalStateException("source block could not be extracted")
+        val callerSourceBlock = getCallerSourceBlock(getCallerStackTraceElement(), "block")
+            ?: throw IllegalStateException("source block could not be extracted")
         mdCodeBlock(
             code = callerSourceBlock,
             allowLongLines = allowLongLines,
@@ -511,8 +542,8 @@ class Kotlin4Example(
         captureBlockReturnValue: Boolean = true,
         block: suspend BlockOutputCapture.() -> T
     ) {
-        val callerSourceBlock =
-            getCallerSourceBlock() ?: throw IllegalStateException("source block could not be extracted")
+        val callerSourceBlock = getCallerSourceBlock(getCallerStackTraceElement(), "suspendingBlock")
+            ?: throw IllegalStateException("source block could not be extracted")
         mdCodeBlock(
             code = callerSourceBlock,
             allowLongLines = allowLongLines,
@@ -558,15 +589,21 @@ class Kotlin4Example(
             .firstOrNull { it.exists() }?.readLines()
 
 
-    private fun getCallerSourceBlock(): String? {
-        val sourceFile = sourceFileOfCaller()
-
-        val ste = getCallerStackTraceElement()
+    private fun getCallerSourceBlock(ste: StackTraceElement, vararg callNames: String): String? {
+        val sourceFile = sourceFileOfCaller(ste)
         val line = ste.lineNumber
 
         val lines = findContentInSourceFiles(sourceFile)
 
-        return if (lines != null && line > 0) {
+        return if (lines != null && line in 1..lines.size) {
+            if (options.safeSnippets) {
+                val lineStart = lines.take(line - 1).sumOf { it.length + 1 }
+                return extractKotlinLambda(
+                    source = lines.joinToString("\n"),
+                    callLine = lineStart until lineStart + lines[line - 1].length,
+                    callNames = callNames,
+                ) ?: error("Expected one example lambda at $sourceFile:$line")
+            }
             // Off by one error. Line numbers start at 1; list numbers start at 0
             val source = lines.subList(line - 1, lines.size).joinToString("\n")
 
@@ -589,13 +626,13 @@ class Kotlin4Example(
                 null
             }
         } else {
-            logger.warn("no suitable file found for ${ste.fileName} ${ste.lineNumber}")
+            if (options.safeSnippets) error("Example source unavailable at $sourceFile:$line")
+            logger.warn { "no suitable file found for ${ste.fileName} ${ste.lineNumber}" }
             null
         }
     }
 
-    private fun sourceFileOfCaller(): String {
-        val ste = getCallerStackTraceElement()
+    private fun sourceFileOfCaller(ste: StackTraceElement = getCallerStackTraceElement()): String {
         val pathElements = ste.className.split('.')
         val relativeDir = pathElements.subList(0, pathElements.size - 1).joinToString("${File.separatorChar}")
         return "$relativeDir${File.separatorChar}${ste.fileName}"
@@ -685,8 +722,15 @@ class Kotlin4Example(
         fun markdown(
             sourceRepository: SourceRepository,
             block: Kotlin4Example.() -> Unit
+        ): String = markdown(sourceRepository, MarkdownOptions(), block)
+
+        /** Generate a document with the specified behavior. */
+        fun markdown(
+            sourceRepository: SourceRepository,
+            options: MarkdownOptions,
+            block: Kotlin4Example.() -> Unit
         ): String {
-            val example = Kotlin4Example(sourceRepository)
+            val example = Kotlin4Example(sourceRepository, options)
             example.apply(block)
             return example.buf.toString()
         }

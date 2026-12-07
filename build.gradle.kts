@@ -1,5 +1,7 @@
 @file:Suppress("GradlePackageVersionRange") // bs warning because we use refreshVersions
 
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     kotlin("jvm")
     `maven-publish`
@@ -10,9 +12,21 @@ repositories {
     mavenCentral()
 }
 
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+
 dependencies {
-    implementation(kotlin("stdlib-jdk8"))
-    api("io.github.microutils:kotlin-logging:_")
+    implementation(kotlin("stdlib"))
+    implementation("io.github.oshai:kotlin-logging:_")
+    implementation("org.slf4j:slf4j-api:_")
     implementation(KotlinX.Coroutines.core)
 
     testImplementation(Testing.junit.jupiter.api)
@@ -20,18 +34,18 @@ dependencies {
     testImplementation("org.junit.platform:junit-platform-launcher:_")
     testImplementation(Testing.kotest.assertions.core)
 
-    // setup logging
-    testImplementation("org.slf4j:slf4j-api:_")
-    testImplementation("org.slf4j:jcl-over-slf4j:_")
-    testImplementation("org.slf4j:log4j-over-slf4j:_")
-    testImplementation("org.slf4j:jul-to-slf4j:_")
-    testImplementation("org.apache.logging.log4j:log4j-to-slf4j:_") // es seems to insist on log4j2
-    testImplementation("ch.qos.logback:logback-classic:_")
+    // Logback is the SLF4J provider for the test JVM.
+    testRuntimeOnly("org.slf4j:jcl-over-slf4j:_")
+    testRuntimeOnly("org.slf4j:log4j-over-slf4j:_")
+    testRuntimeOnly("org.slf4j:jul-to-slf4j:_")
+    testRuntimeOnly("org.apache.logging.log4j:log4j-to-slf4j:_")
+    testRuntimeOnly("ch.qos.logback:logback-classic:_")
 
 }
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    systemProperty("kotlin-logging.logStartupMessage", "false")
     testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     testLogging.showStandardStreams = true
     testLogging.showExceptions = true
@@ -49,18 +63,15 @@ val artifactName = "kotlin4example"
 val artifactGroup = "com.github.jillesvangurp"
 
 
-val dokkaOutputDir = "${layout.buildDirectory.get()}/dokka"
-
-tasks {
-    dokkaHtml {
-        outputDirectory.set(file(dokkaOutputDir))
+dokka {
+    dokkaPublications.html {
+        outputDirectory.set(layout.buildDirectory.dir("dokka"))
     }
 }
 
-val javadocJar by tasks.registering(Jar::class) {
-    dependsOn(tasks.dokkaHtml)
+val javadocJar = tasks.register<Jar>("javadocJar") {
     archiveClassifier.set("javadoc")
-    from(dokkaOutputDir)
+    from(tasks.dokkaGeneratePublicationHtml.flatMap { it.outputDirectory })
 }
 
 publishing {
@@ -69,7 +80,7 @@ publishing {
             groupId = artifactGroup
             artifactId = artifactName
             from(components["java"])
-            artifact(javadocJar.get())
+            artifact(javadocJar)
         }
     }
 }

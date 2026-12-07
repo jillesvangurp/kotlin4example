@@ -1,30 +1,27 @@
 [![](https://jitpack.io/v/jillesvangurp/kotlin4example.svg)](https://jitpack.io/#jillesvangurp/kotlin4example)
 [![Actions Status](https://github.com/jillesvangurp/kotlin4example/workflows/CI-gradle-build/badge.svg)](https://github.com/jillesvangurp/kotlin4example/actions)
 
-This project implements [literate programming](https://en.wikipedia.org/wiki/Literate_programming) in Kotlin. Literate programming is useful
-for documenting projects. Having working code in your documentation, ensures that the examples you include are correct 
-and always up to date. And making it easy to include examples with your code lowers the barrier for writing good documentation.
+Kotlin4Example generates your README or manual from Kotlin tests. Write a
+runnable `example { ... }` block and put its code and captured output into
+Markdown. When you rename a function or change its signature, the compiler
+checks the examples alongside the rest of your tests.
 
-This library is intended for anyone that publishes some kind of Kotlin library or code and wants to document their code using Markdown files that contain working examples.
+Write the surrounding prose with the Kotlin Markdown DSL or include existing
+Markdown files. You can also pull named snippets from source files.
 
-Write your documentation using a kotlin markdown DSL. Use simple `example { // code goes here }` blocks to provide examples. Kotlin4example will generate nice markdown with the code inside that block added as code blocks. See below for a detailed introduction.
+## Install
 
-This README is of course generated with kotlin4example.
-
-## Gradle
-
-Add the dependency to your project and start writing some documentation. See below for some examples.
-I tend to put my documentation code in my tests so running the tests produces the documentation as a side effect. 
-
-```kotlin
-implementation("com.github.jillesvangurp:kotlin4example:<version>")
-```
-
-You will also need to add the Jitpack repository:
+Add JitPack and Kotlin4Example to your JVM project's Gradle build. Use a test
+dependency if you generate docs from tests. Version `1.2.0` targets Java 17
+and publishes Kotlin 2.4 metadata.
 
 ```kotlin
 repositories {
     mavenCentral()
     maven { url = uri("https://jitpack.io") }
+}
+
+dependencies {
+    testImplementation("com.github.jillesvangurp:kotlin4example:1.2.0")
 }
 ```

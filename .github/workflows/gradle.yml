@@ -4,19 +4,17 @@ on: [push, pull_request]
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        java: ['17', '25']
     steps:
-    - name: Checkout the code
-      uses: actions/checkout@master
-    - name: setup jdk
-      uses: actions/setup-java@v3
-      with:
-        java-version: 17
-        distribution: adopt
-        java-package: jdk
-        architecture: x64
-        cache: gradle
-
-    - name: gradle build
-      uses: gradle/gradle-build-action@v2
-      with:
-        arguments: build
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
+        with:
+          java-version: ${{ matrix.java }}
+          distribution: temurin
+      - uses: gradle/actions/setup-gradle@v6.4.1
+      - name: Build and generate API docs
+        run: ./gradlew build javadocJar
+      - name: Check generated README
+        run: git diff --exit-code -- README.md
