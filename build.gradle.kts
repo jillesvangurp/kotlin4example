@@ -1,7 +1,6 @@
 @file:Suppress("GradlePackageVersionRange") // bs warning because we use refreshVersions
 
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
     kotlin("jvm")
@@ -21,16 +20,13 @@ java {
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
-        // Keep the published metadata readable by the same Kotlin compilers as v1.1.9.
-        languageVersion.set(KotlinVersion.KOTLIN_2_2)
-        apiVersion.set(KotlinVersion.KOTLIN_2_2)
     }
 }
 
 dependencies {
-    // Maven puts this on the consumer test classpath. Keep its metadata readable by Kotlin 2.2.
-    implementation(kotlin("stdlib-jdk8", version = "2.2.21"))
-    api("io.github.microutils:kotlin-logging:_")
+    implementation(kotlin("stdlib"))
+    implementation("io.github.oshai:kotlin-logging:_")
+    implementation("org.slf4j:slf4j-api:_")
     implementation(KotlinX.Coroutines.core)
 
     testImplementation(Testing.junit.jupiter.api)
@@ -39,11 +35,10 @@ dependencies {
     testImplementation(Testing.kotest.assertions.core)
 
     // setup logging
-    testImplementation("org.slf4j:slf4j-api:_")
     testImplementation("org.slf4j:jcl-over-slf4j:_")
     testImplementation("org.slf4j:log4j-over-slf4j:_")
     testImplementation("org.slf4j:jul-to-slf4j:_")
-    testImplementation("org.apache.logging.log4j:log4j-to-slf4j:_") // es seems to insist on log4j2
+    testImplementation("org.apache.logging.log4j:log4j-to-slf4j:_")
     testImplementation("ch.qos.logback:logback-classic:_")
 
 }

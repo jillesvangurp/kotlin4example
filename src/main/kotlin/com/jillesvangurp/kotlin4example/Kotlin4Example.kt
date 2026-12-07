@@ -2,9 +2,9 @@
 
 package com.jillesvangurp.kotlin4example
 
+import io.github.oshai.kotlinlogging.KLogger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.runBlocking
-import mu.KLogger
-import mu.KotlinLogging
 import java.io.File
 import kotlin.reflect.KClass
 
@@ -589,7 +589,7 @@ class Kotlin4Example(
                 null
             }
         } else {
-            logger.warn("no suitable file found for ${ste.fileName} ${ste.lineNumber}")
+            logger.warn { "no suitable file found for ${ste.fileName} ${ste.lineNumber}" }
             null
         }
     }
