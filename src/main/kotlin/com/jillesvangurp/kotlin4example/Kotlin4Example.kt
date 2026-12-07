@@ -219,7 +219,7 @@ class Kotlin4Example(
     }
 
     /**
-     * Creates a code block for a [sourceFile] in your [SourceRepository]
+     * Creates a code block for [sourceFileName] in your [SourceRepository].
      *
      * [snippetId] should be included in the source code in comments at the beginning and end of your example.
      *

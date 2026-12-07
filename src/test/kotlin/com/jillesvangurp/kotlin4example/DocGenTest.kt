@@ -14,7 +14,6 @@ class DocGenTest {
             title = "Kotlin4Example",
             fileName = "README.md"
         )
-        // readmeMarkdown is a lazy of the markdown content
         readmePage.write(markdown = readmeMarkdown)
     }
 }

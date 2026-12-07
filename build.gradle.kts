@@ -1,5 +1,8 @@
 @file:Suppress("GradlePackageVersionRange") // bs warning because we use refreshVersions
 
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+
 plugins {
     kotlin("jvm")
     `maven-publish`
@@ -10,8 +13,23 @@ repositories {
     mavenCentral()
 }
 
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+        // Keep the published metadata readable by the same Kotlin compilers as v1.1.9.
+        languageVersion.set(KotlinVersion.KOTLIN_2_2)
+        apiVersion.set(KotlinVersion.KOTLIN_2_2)
+    }
+}
+
 dependencies {
-    implementation(kotlin("stdlib-jdk8"))
+    // Maven puts this on the consumer test classpath. Keep its metadata readable by Kotlin 2.2.
+    implementation(kotlin("stdlib-jdk8", version = "2.2.21"))
     api("io.github.microutils:kotlin-logging:_")
     implementation(KotlinX.Coroutines.core)
 
@@ -49,18 +67,15 @@ val artifactName = "kotlin4example"
 val artifactGroup = "com.github.jillesvangurp"
 
 
-val dokkaOutputDir = "${layout.buildDirectory.get()}/dokka"
-
-tasks {
-    dokkaHtml {
-        outputDirectory.set(file(dokkaOutputDir))
+dokka {
+    dokkaPublications.html {
+        outputDirectory.set(layout.buildDirectory.dir("dokka"))
     }
 }
 
-val javadocJar by tasks.registering(Jar::class) {
-    dependsOn(tasks.dokkaHtml)
+val javadocJar = tasks.register<Jar>("javadocJar") {
     archiveClassifier.set("javadoc")
-    from(dokkaOutputDir)
+    from(tasks.dokkaGeneratePublicationHtml.flatMap { it.outputDirectory })
 }
 
 publishing {
@@ -69,7 +84,7 @@ publishing {
             groupId = artifactGroup
             artifactId = artifactName
             from(components["java"])
-            artifact(javadocJar.get())
+            artifact(javadocJar)
         }
     }
 }

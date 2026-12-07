@@ -5,179 +5,87 @@ import com.jillesvangurp.kotlin4example.Page
 import com.jillesvangurp.kotlin4example.SourceRepository
 import com.jillesvangurp.kotlin4example.mdPageLink
 
-// BEGIN_REPO_DEFINITION
-val k4ERepo = SourceRepository(
-    // used to construct markdown links to files in your repository
+private val k4ERepo = SourceRepository(
     repoUrl = "https://github.com/jillesvangurp/kotlin4example",
-    // default is main
     branch = "master",
-    // this is the default
-    sourcePaths = setOf(
-        "src/main/kotlin",
-        "src/test/kotlin"
-    )
 )
-// END_REPO_DEFINITION
 
 val readmeMarkdown by k4ERepo.md {
     // for larger bits of text, it's nice to just load them from a markdown file
     includeMdFile("intro.md")
 
-    // structure your markdown sections with kotlin nested blocks
-    section("Getting Started") {
+    section("Quick start") {
         +"""
-            After adding this library to your (test) dependencies, you can start adding code 
-            to generate markdown. 
+            Add this function to a Kotlin file in your JVM test sources. Import
+            `com.jillesvangurp.kotlin4example.SourceRepository` and set `repoUrl` to your
+            repository URL. The branch defaults to `main`.
+
+            Kotlin4Example reads source files at generation time. Its default source roots are
+            `src/main/kotlin` and `src/test/kotlin`, relative to the test's working directory.
+            Set `sourcePaths` if you use other roots, such as `src/jvmTest/kotlin` in a
+            Kotlin Multiplatform project.
         """.trimIndent()
+        exampleFromSnippet(
+            sourceFileName = "com/jillesvangurp/kotlin4example/docs/readme.kt",
+            snippetId = "QUICK_" + "START",
+            reIndent = false,
+        )
+        +"""
+            Call this from a test in the same file to write the README. Import
+            `com.jillesvangurp.kotlin4example.Page` for the file and its top-level heading.
+        """.trimIndent()
+        mdCodeBlock(
+            code = """Page(title = "My Library", fileName = "README.md").write(readmeBody())""",
+            type = "kotlin",
+        )
+        +"The generated `README.md` contains both the Kotlin block and its output."
+        val preview = Page(title = "My Library").markdownContent(readmeBody()).trimEnd()
+        +"````markdown\n$preview\n````"
 
-        subSection("Creating a SourceRepository") {
-
+        subSection("How this README is built") {
             +"""
-                The first thing you need is a `SourceRepository` definition. This is needed to tell
-                kotlin4example about your repository, where to link, and where your code is.
-                
-                Some of the functions in kotlin4example construct links to files in your github repository,
-                or lookup code from files in your source code. 
-            """.trimIndent()
+                This project's test suite generates this page the same way. To regenerate it
+                locally, run `./gradlew test --tests '*DocGenTest' --rerun-tasks`.
 
-            // this is how you can include code snippets from existing kotlin files
-            exampleFromSnippet("com/jillesvangurp/kotlin4example/docs/readme.kt", "REPO_DEFINITION")
-        }
-        subSection("Creating markdown") {
-
-            """
-                Once you have a repository, you can use it to create some Markdown via an extension function:
-            """.trimIndent()
-
-            example {
-                val myMarkdown = k4ERepo.md {
-                    section("Introduction")
-                    +"""
-                        Hello world!
-                    """.trimIndent()
-                }
-                println(myMarkdown)
-            }.let {
-                +"""
-                    This will generate some markdown that looks as follows.
-                """.trimIndent()
-                mdCodeBlock(code = it.stdOut, type = "markdown")
-            }
-        }
-        subSection("Using your Markdown to create a page") {
-            +"""
-                Kotlin4example has a simple page abstraction that you
-                can use to organize your markdown content into pages and files
-            """.trimIndent()
-
-            val myMarkdown= "ignore"
-            example(runExample = false) {
-                val page = Page(title = "Hello!", fileName = "hello.md")
-                // creates hello.md
-                page.write(myMarkdown)
-            }
-        }
-
-        subSection("This README is generated") {
-            +"""
-                This README.md is of course created from kotlin code that 
-                runs as part of the test suite. You can look at the kotlin 
-                source code that generates this markdown ${mdLinkToSelf("here")}.
-    
-                The code that writes the `README.md file` is as follows:
+                See the ${mdLink(DocGenTest::class, "test that writes the README")} and
+                ${mdLinkToSelf("the Kotlin source that builds this page")}.
             """.trimIndent()
             exampleFromSnippet(DocGenTest::class, "READMEWRITE")
-            +"""
-                Here's a link to the source code on Github: ${mdLink(DocGenTest::class)}. 
-                
-                The code that constructs the markdown is a bit longer, you can find it 
-                ${mdLinkToRepoResource("here", "com/jillesvangurp/kotlin4example/docs/readme.kt")}.
-            """.trimIndent()
         }
     }
+
     section("Example blocks") {
         +"""
-            With Kotlin4Example you can mix examples and markdown easily. 
-            An example is a Kotlin code block. Because it is a code block,
-             you are forced to ensure it is syntactically correct and that it compiles. 
-            
-            By executing the block (you can disable this), you can further guarantee it does what it 
-            is supposed to and you can intercept output and integrate that into your 
-            documentation as well
-            
-            For example:
-        """.trimIndent()
+            `example { ... }` adds the body of the block to the Markdown and runs it by default.
+            Inside the block, `print` and `println` write to the example's output buffer.
+            `renderExampleOutput` adds that text below the code, or you can use `stdOut` directly
+            in your prose. Pass `stdOutOnly = false` to also render a non-null return value.
 
-        // a bit of kotlin4example inception here, but it works
-        example(runExample = false) {
-            // out is an ExampleOutput instance
-            // with both stdout and the return
-            // value as a Result<T>. Any exceptions
-            // are captured as well.
-            val out = example {
-                print("Hello World")
-            }
-            // this is how you can append arbitrary markdown
-            +"""
-                This example prints **${out.stdOut}** when it executes. 
-            """.trimIndent()
-        }
-        +"""
-            The block you pass to example can be a suspending block; so you can create examples for 
-            your co-routine libraries too. Kotlin4example uses `runBlocking` to run your examples.
-            
-            When you include the above in your Markdown it will render as follows:
+            The block can call suspending functions. Kotlin4Example runs it with `runBlocking`.
+            An exception thrown by the block is available in `ExampleOutput.result`. Call
+            `result.getOrThrow()`, as in the quick start, if a failed example should fail
+            documentation generation.
         """.trimIndent()
-
-        example {
-            print("Hello World")
-        }.let { out ->
-            // this is how you can append arbitrary markdown
-            +"""
-                This example prints **${out.stdOut}** when it executes. 
-            """.trimIndent()
-        }
 
         subSection("Configuring examples") {
 
             +"""
-                Sometimes you just want to show but not run the code. You can control this with the 
-                `runExample` parameter.
+                Use `runExample = false` for examples that need credentials, external services,
+                or other setup you want to skip during doc generation.
             """.trimIndent()
             example(runExample = false) {
-                //
-                example(
-                    runExample = false,
-                ) {
-                    // your code goes here
-                    // but it won't run
+                example(runExample = false) {
+                    println("This line appears in the docs without running")
                 }
             }
             +"""
-                The library imposes a default line length of 80 characters on your examples. The 
-                reason is that code blocks with long lines look ugly on web pages. E.g. Github will give 
-                you a horizontal scrollbar.
-                
-                You can of course turn this off or turn on the built in wrapping (wraps at the 80th character) 
-                
+                Examples default to an 80-character line limit. Change it with `lineLength`
+                or use `allowLongLines = true` to keep longer lines intact. Use `wrap = true`
+                when splitting long lines is acceptable for the displayed code or output.
             """.trimIndent()
             example(runExample = false) {
-
-                // making sure the example fits in a web page
-                // long lines tend to look ugly in documentation
-                example(
-                    // use longer line length
-                    // default is 80
-                    lineLength = 120,
-                    // wrap lines that are too long
-                    // default is false
-                    wrap = true,
-                    // don't fail on lines that are too long
-                    // default is false
-                    allowLongLines = true,
-
-                    ) {
-                    // your code goes here
+                example(lineLength = 120, allowLongLines = true) {
+                    println("Long lines in this example are kept intact")
                 }
             }
         }
@@ -263,14 +171,12 @@ val readmeMarkdown by k4ERepo.md {
                     // link to things in your git repository
                     mdLink(DocGenTest::class)
 
-                    // link to things in one of your source directories
-                    // you can customize where it looks in SourceRepository
                     mdLinkToRepoResource(
-                        title = "A file",
-                        relativeUrl = "com/jillesvangurp/kotlin4example/Kotlin4Example.kt"
+                        title = "Issues",
+                        relativeUrl = "/issues",
                     )
 
-                    val anotherPage = Page("Page 2", "page2.md")
+                    val anotherPage = Page(title = "Page 2", fileName = "page2.md")
                     // link to another page in your manual
                     mdPageLink(anotherPage)
 
@@ -312,5 +218,19 @@ val readmeMarkdown by k4ERepo.md {
     includeMdFile("outro.md")
 }
 
-
-
+// BEGIN_QUICK_START
+private fun readmeBody(): String {
+    val sources = SourceRepository(
+        repoUrl = "https://github.com/your-org/your-project",
+    )
+    return sources.md {
+        section("Greetings")
+        val greeting = example {
+            val names = listOf("Ada", "Grace")
+            println(names.joinToString(" and ", prefix = "Hello, "))
+        }
+        greeting.result.getOrThrow()
+        renderExampleOutput(greeting)
+    }.value
+}
+// END_QUICK_START
