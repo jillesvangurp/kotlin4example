@@ -34,17 +34,18 @@ dependencies {
     testImplementation("org.junit.platform:junit-platform-launcher:_")
     testImplementation(Testing.kotest.assertions.core)
 
-    // setup logging
-    testImplementation("org.slf4j:jcl-over-slf4j:_")
-    testImplementation("org.slf4j:log4j-over-slf4j:_")
-    testImplementation("org.slf4j:jul-to-slf4j:_")
-    testImplementation("org.apache.logging.log4j:log4j-to-slf4j:_")
-    testImplementation("ch.qos.logback:logback-classic:_")
+    // Logback is the SLF4J provider for the test JVM.
+    testRuntimeOnly("org.slf4j:jcl-over-slf4j:_")
+    testRuntimeOnly("org.slf4j:log4j-over-slf4j:_")
+    testRuntimeOnly("org.slf4j:jul-to-slf4j:_")
+    testRuntimeOnly("org.apache.logging.log4j:log4j-to-slf4j:_")
+    testRuntimeOnly("ch.qos.logback:logback-classic:_")
 
 }
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    systemProperty("kotlin-logging.logStartupMessage", "false")
     testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     testLogging.showStandardStreams = true
     testLogging.showExceptions = true
