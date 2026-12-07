@@ -12,8 +12,8 @@ Markdown files. You can also pull named snippets from source files.
 ## Install
 
 Add JitPack and Kotlin4Example to your JVM project's Gradle build. Use a test
-dependency if you generate docs from tests. The published `1.1.9` artifact
-targets Java 21.
+dependency if you generate docs from tests. Version `1.2.0` targets Java 17
+and publishes Kotlin 2.4 metadata.
 
 ```kotlin
 repositories {
@@ -22,6 +22,6 @@ repositories {
 }
 
 dependencies {
-    testImplementation("com.github.jillesvangurp:kotlin4example:1.1.9")
+    testImplementation("com.github.jillesvangurp:kotlin4example:1.2.0")
 }
 ```
