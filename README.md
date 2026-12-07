@@ -112,9 +112,26 @@ Inside the block, `print` and `println` write to the example's output buffer.
 in your prose. Pass `stdOutOnly = false` to also render a non-null return value.
 
 The block can call suspending functions. Kotlin4Example runs it with `runBlocking`.
-An exception thrown by the block is available in `ExampleOutput.result`. Call
+By default, an exception thrown by the block is available in `ExampleOutput.result`. Call
 `result.getOrThrow()`, as in the quick start, if a failed example should fail
 documentation generation.
+
+### Strict examples
+
+Pass `MarkdownOptions(strictExamples = true)` when an example failure should fail
+the whole document. A thrown exception or assertion reports the source file and
+line of the `example` call and keeps the original failure as its cause.
+Display-only blocks with `runExample = false` are still skipped.
+
+```kotlin
+val docs = k4ERepo.md(MarkdownOptions(strictExamples = true)) {
+  val result = example {
+    println("Ready to publish")
+  }
+  renderExampleOutput(result)
+}.value
+println(docs)
+```
 
 ### Configuring examples
 
@@ -165,6 +182,41 @@ exampleFromSnippet(
   snippetId = "MY_CODE_SNIPPET"
 )
 ```
+
+### Snippets with braces and backticks
+
+Pass `MarkdownOptions(safeSnippets = true)` for examples containing braces in
+strings, string templates, or comments. Pass the lambda directly and put
+each `example` call on its own line so the generator can locate the source
+from the JVM stack trace.
+
+Safe snippets keep indentation when displaying source and captured output.
+Markdown fences grow to contain the backticks in a snippet. The line length
+limit still applies, and you can set `allowLongLines = true` to show longer lines.
+You can enable `strictExamples` and `safeSnippets` together.
+
+```kotlin
+private fun safeSnippetMarkdown(source: SourceRepository): String =
+    source.md(MarkdownOptions(safeSnippets = true)) {
+        val result = example {
+            println("The closing brace is }")
+            println("```")
+        }
+        renderExampleOutput(result)
+    }.value
+```
+
+This renders the Kotlin code and its output.
+
+````kotlin
+            println("The closing brace is }")
+            println("```")
+````
+
+````text
+The closing brace is }
+```
+````
 
 ### Misc Markdown
 

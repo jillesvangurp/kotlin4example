@@ -19,6 +19,11 @@ data class SourceRepository(
         Kotlin4Example.markdown(this, block)
     )
 
+    /** Create Markdown with options that apply to this document. */
+    fun md(options: MarkdownOptions, block: Kotlin4Example.() -> Unit) = lazyOf(
+        Kotlin4Example.markdown(this, options, block)
+    )
+
     /**
      * Construct a url to a given path in your repository.
      */
